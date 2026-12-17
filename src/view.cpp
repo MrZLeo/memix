@@ -9,6 +9,7 @@
 #include "detail/hash.hpp"
 #include "detail/json.hpp"
 #include "detail/scope_exit.hpp"
+#include "detail/view_context.hpp"
 
 #include <algorithm>
 #include <array>
@@ -4365,11 +4366,12 @@ ViewResult<bool> ensure_workspace_link(const WorkspaceLinkRequest &request) {
   return true;
 }
 
-ViewVoid copy_output_files(const memix::ViewEnvironment &environment,
-                           const fs::path &destination) {
-  for (const auto &file : environment.resolved_files) {
-    auto contents =
-        read_output_file(environment.resolved_files, file.output_path);
+enum class CopyPurpose : std::uint8_t { Activation, Context };
+
+ViewVoid copy_raw_files(const std::vector<memix::ResolvedViewFile> &files,
+                        const fs::path &destination, CopyPurpose purpose) {
+  for (const auto &file : files) {
+    auto contents = read_output_file(files, file.output_path);
     if (!contents)
       return std::unexpected(contents.error());
     const auto output = destination / file.output_path;
@@ -4387,10 +4389,21 @@ ViewVoid copy_output_files(const memix::ViewEnvironment &environment,
       return view_error(memix::ErrorKind::InvalidData,
                         "copied view bytes failed verification");
     }
-    auto frozen = fs::apply_read_only_file_permissions(output);
-    if (!frozen)
-      return view_error(frozen.error());
+    if (purpose == CopyPurpose::Activation) {
+      auto frozen = fs::apply_read_only_file_permissions(output);
+      if (!frozen)
+        return view_error(frozen.error());
+    }
   }
+  return {};
+}
+
+ViewVoid copy_output_files(const memix::ViewEnvironment &environment,
+                           const fs::path &destination) {
+  auto copied = copy_raw_files(environment.resolved_files, destination,
+                               CopyPurpose::Activation);
+  if (!copied)
+    return copied;
   const auto readme = destination / std::string(kActivationReadmeFilename);
   auto written = fs::write_text_file(readme, activation_readme(environment));
   if (!written)
@@ -6060,6 +6073,25 @@ context_directory(const ViewService &service, const ViewReference &reference) {
   return dir / snapshot->id;
 }
 } // namespace
+
+ViewResult<ViewReference>
+detail::copy_context_input(const ViewService &service, ViewReference reference,
+                           std::string_view name, const fs::path &destination) {
+  if (!valid_context_name(name))
+    return view_error(ErrorKind::InvalidArgument, "invalid context name");
+  const auto copy = [&](const auto &snapshot) -> ViewResult<ViewReference> {
+    if (!snapshot)
+      return std::unexpected(snapshot.error());
+    auto copied = copy_raw_files(snapshot->resolved_files, destination,
+                                 CopyPurpose::Context);
+    if (!copied)
+      return std::unexpected(copied.error());
+    return ViewReference{.kind = reference.kind, .id = snapshot->id};
+  };
+  if (reference.kind == ViewObjectKind::Derivation)
+    return copy(service.resolve_derivation(reference.id));
+  return copy(service.resolve_environment(reference.id));
+}
 
 ViewVoid ViewService::attach_context(const ViewReference &reference,
                                      ContextAttachment attachment) const {
