@@ -166,6 +166,10 @@ TEST_CASE("unified CLI discovers namespaces and reports versions", "[cli]") {
     REQUIRE(result.status == 0);
     REQUIRE(result.error.empty());
     REQUIRE(result.output.contains("Usage: memix"));
+    CHECK(result.output.contains("Memory:"));
+    CHECK(result.output.contains("Agents:"));
+    CHECK(result.output.contains("Examples:"));
+    CHECK(result.output.contains("memix store tree --all --depth 2"));
     REQUIRE(result.output.contains("store"));
     REQUIRE(result.output.contains("view"));
     REQUIRE(result.output.contains("tui"));
@@ -289,8 +293,15 @@ TEST_CASE("agent rejects unknown topics and malformed arguments",
 
 TEST_CASE("unified CLI provides nested help", "[cli]") {
   TemporaryDirectory directory;
+  const auto store = run(directory.path(), {"store", "--help"});
+  const auto view = run(directory.path(), {"view", "--help"});
+  CHECK(store.output.contains("Manage:"));
+  CHECK(store.output.contains("memix store cat --type rules AGENTS.md"));
+  CHECK(view.output.contains("Workspace:"));
+  CHECK(view.output.contains("memix view find \"coding rules\" --compact"));
   for (const auto *command :
        {"list", "ingest", "cat", "tree", "expose", "rm"}) {
+    CHECK(store.output.contains(std::format("\n  {}  ", command)));
     const auto help = run(directory.path(), {"store", command, "--help"});
     REQUIRE(help.status == 0);
     REQUIRE(
@@ -301,6 +312,7 @@ TEST_CASE("unified CLI provides nested help", "[cli]") {
        {"define", "find", "resolve", "freshness", "quests", "stats", "list",
         "tree", "ls", "cat", "select", "compose", "show", "activate",
         "generations", "rollback", "deactivate", "status"}) {
+    CHECK(view.output.contains(std::format("\n  {}  ", command)));
     const auto help = run(directory.path(), {"view", command, "--help"});
     REQUIRE(help.status == 0);
     REQUIRE(help.output.contains(std::format("Usage: memix view {}", command)));

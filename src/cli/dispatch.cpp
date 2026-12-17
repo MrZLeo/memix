@@ -2,11 +2,9 @@
 
 #include "cli_common.hpp"
 
-#include <argum/data.h>
 #include <argum/parser.h>
 
 #include <format>
-#include <print>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -14,17 +12,21 @@
 namespace {
 
 void print_help() {
-  Argum::Parser parser;
-  memix::cli_detail::CommonOptions options;
-  memix::cli_detail::add_common_options(parser, options);
-  parser.add(Argum::Positional("command")
-                 .occurs(Argum::neverOrOnce)
-                 .help("Command: store (source memory), view (derived views "
-                       "and activation), tui (terminal inspector), agent "
-                       "(progressive instructions), or skill (agent setup)."));
-  std::print("{}", parser.formatHelp("memix"));
-  std::println("\nRun 'memix <command> --help' for command-specific help.\n"
-               "Common options may precede or follow the command.");
+  memix::cli_detail::print_command_help("memix", R"(
+Memory:
+  store  Save and browse source files
+  view   Build views and activate them in a workspace
+  tui    Explore memory in the terminal
+
+Agents:
+  agent  Read workflow guides
+  skill  Install and manage the agent skill
+
+Examples:
+  memix store tree --all --depth 2
+  memix view find "coding rules" --compact
+  memix agent guide
+)");
 }
 
 } // namespace

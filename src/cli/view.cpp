@@ -1559,10 +1559,6 @@ void add_commands(Argum::Parser &parser, ViewCliOptions &options) {
   parser.addSubCommand(
       Argum::Positional("subcommand")
           .occurs(Argum::neverOrOnce)
-          .help("Subcommand: define, find, resolve, freshness, quests, stats, "
-                "list, ls, tree, cat, select, compose, show, activate, "
-                "generations, "
-                "rollback, deactivate, or status.")
           .handler([&parser,
                     &options](std::string_view value) -> Argum::Expected<void> {
             if (value == "list") {
@@ -1665,11 +1661,38 @@ void add_commands(Argum::Parser &parser, ViewCliOptions &options) {
 }
 
 void print_root_help(std::string_view program_name) {
-  Argum::Parser parser;
-  ViewCliOptions options;
-  memix::cli_detail::add_common_options(parser, options.common);
-  add_commands(parser, options);
-  std::print("{}", parser.formatHelp(program_name));
+  memix::cli_detail::print_command_help(program_name, R"(
+Quests:
+  find         Search saved quests by intent, name or path
+  quests       List all saved quests
+  define       Save a quest without resolving it
+  resolve      Run a saved quest
+  freshness    Check for changes to source generations
+  stats        Show resolution, read and activation counts
+
+Build:
+  select       Create a derivation from store sources
+  compose      Mount derivations into an environment
+
+Browse:
+  list         List environments or derivations
+  show         Inspect a derivation or environment
+  ls           List directory entries
+  tree         Browse a view recursively
+  cat          Print a file from a view
+
+Workspace:
+  activate     Attach an environment to a workspace
+  status       Inspect the current attachment
+  generations  List profile generations
+  rollback     Switch to an earlier generation
+  deactivate   Detach the active environment
+
+Examples:
+  memix view find "coding rules" --compact
+  memix view select --source rules/AGENTS.md --intent "coding rules"
+  memix view list --json
+)");
 }
 
 void print_list_help(std::string_view program_name) {

@@ -102,6 +102,23 @@ Codex, OpenCode, and Pi normally share `.agents/skills/memix-cli`.
 See `memix skill --help` for options and the
 [agent installation guide](AGENT_INSTALL.md) for the handoff and verification.
 
+## Explore the CLI
+
+Run `memix --help` for the command groups, then `memix store --help` or
+`memix view --help` for examples. Add `--help` to a specific command to
+see its arguments and options.
+
+```sh
+memix store tree --all --depth 2
+memix view quests --compact
+memix view find "coding rules" --compact
+```
+
+The compact tables show 12-character quest IDs and shortened names and
+intents. Omit `--compact` for the full table with activity counts. For
+scripts, use `--json` where supported; it takes precedence over `--compact`
+and preserves full IDs and text.
+
 ## Architecture
 
 ```text

@@ -683,7 +683,6 @@ void add_commands(Argum::Parser &parser, StoreCliOptions &options) {
   parser.addSubCommand(
       Argum::Positional("subcommand")
           .occurs(Argum::neverOrOnce)
-          .help("Subcommand: list, ingest, cat, tree, expose, or rm.")
           .handler([&parser,
                     &options](std::string_view value) -> Argum::Expected<void> {
             if (value == "list") {
@@ -724,11 +723,22 @@ void add_commands(Argum::Parser &parser, StoreCliOptions &options) {
 }
 
 void print_root_help(std::string_view program_name) {
-  Argum::Parser parser;
-  StoreCliOptions options;
-  memix::cli_detail::add_common_options(parser, options.common);
-  add_commands(parser, options);
-  std::print("{}", parser.formatHelp(program_name));
+  memix::cli_detail::print_command_help(program_name, R"(
+Browse:
+  tree    Browse logical paths by type
+  cat     Print a file from a generation
+  list    List stored objects and their metadata
+
+Manage:
+  ingest  Save files at a logical path
+  rm      Remove a path from the current tree
+  expose  Rebuild the projection of current sources
+
+Examples:
+  memix store ingest --type rules --dest AGENTS.md ./AGENTS.md
+  memix store cat --type rules AGENTS.md
+  memix store tree --all --depth 2 --json
+)");
 }
 
 void print_list_help(std::string_view program_name) {

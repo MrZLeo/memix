@@ -159,6 +159,21 @@ inline VoidResult parse_arguments(const Argum::Parser &parser,
   return {};
 }
 
+inline void
+print_command_help(std::string_view program, std::string_view groups) {
+  std::println(R"(Usage: {} <command> [options]
+{}
+Common options:
+  -h, --help             Show help
+      --version          Print the Memix version
+      --store-root PATH  Override the store directory (MEMIX_STORE_HOME,
+                         XDG_DATA_HOME/memix, or HOME/.memix)
+
+Run '{} <command> --help' for command-specific options.
+Common options may precede or follow the command.)",
+               program, groups, program);
+}
+
 inline void print_version() { std::println("memix {}", MEMIX_VERSION); }
 
 } // namespace memix::cli_detail
