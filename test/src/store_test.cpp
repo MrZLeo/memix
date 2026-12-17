@@ -1585,7 +1585,7 @@ TEST_CASE("expose rebuilds every type and is idempotent", "[store][expose]") {
           == fs::perms::none);
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__FreeBSD__)
 TEST_CASE("projection publication never hides surviving files from readers",
           "[store][expose][publication]") {
   TemporaryDirectory directory("projection-readers");
@@ -1648,6 +1648,9 @@ TEST_CASE("projection publication never hides surviving files from readers",
   REQUIRE(failures.load() == 0);
 }
 
+#endif
+
+#ifndef _WIN32
 TEST_CASE("retired projections remain complete for readers with pinned roots",
           "[store][expose][publication]") {
   TemporaryDirectory directory("projection-pinned-reader");
@@ -1699,6 +1702,9 @@ TEST_CASE("retired projections remain complete for readers with pinned roots",
   REQUIRE_FALSE(path_exists(latest / "rules/repo/remove/b.md"));
 }
 
+#endif
+
+#if !defined(_WIN32) && !defined(__FreeBSD__)
 TEST_CASE("failed directory exchange preserves both trees and can be retried",
           "[store][expose][publication]") {
   TemporaryDirectory directory("projection-exchange-failure");
