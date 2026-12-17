@@ -2,6 +2,7 @@
 
 #include "cli_common.hpp"
 #include "commands.hpp"
+#include "context_tool.hpp"
 #include "detail/error.hpp"
 #include "detail/json.hpp"
 
@@ -73,6 +74,8 @@ struct ViewCliOptions {
   fs::path cat_path;
   std::string context_name;
   std::optional<fs::path> context_source;
+  std::optional<std::string> context_tool;
+  std::vector<std::string> context_args;
   std::string quest_kind = "selection";
   std::string object_kind = "environment";
   std::string show_reference;
@@ -727,6 +730,16 @@ memix::cli_detail::VoidResult run_context(const ViewCliOptions &options) {
   const auto ref = view_reference(options.cat_reference);
   if (!ref)
     return std::unexpected(ref.error());
+  if (options.context_tool) {
+    if (options.context_source || options.context_tool->empty())
+      return memix::cli_detail::unexpected_error(
+          "--tool requires an executable and cannot be used with --from");
+    return memix::cli_detail::attach_tool_context(
+        *service, *ref, options.context_name, *options.context_tool,
+        options.context_args);
+  }
+  if (!options.context_args.empty())
+    return memix::cli_detail::unexpected_error("--arg requires --tool");
   if (options.context_source) {
     const auto bytes = fs::read_text_file(*options.context_source);
     if (!bytes)
@@ -1363,6 +1376,19 @@ void add_context_command(Argum::Parser &parser, ViewCliOptions &options) {
                  .help("Read a named attachment instead of listing.")
                  .handler([&options](std::string_view value) {
                    options.context_name = value;
+                 }));
+  parser.add(Argum::Option("--tool")
+                 .argName("EXECUTABLE")
+                 .occurs(Argum::neverOrOnce)
+                 .help("Attach stdout from a trusted tool run on a raw copy.")
+                 .handler([&options](std::string_view value) {
+                   options.context_tool = value;
+                 }));
+  parser.add(Argum::Option("--arg")
+                 .argName("VALUE")
+                 .help("Literal tool argument before the directory; repeatable.")
+                 .handler([&options](std::string_view value) {
+                   options.context_args.emplace_back(value);
                  }));
   parser.add(Argum::Option("--from")
                  .argName("FILE")

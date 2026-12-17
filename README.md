@@ -163,6 +163,7 @@ instead of silently overriding files.
 
 ```sh
 memix view context derivation:ID summary.md --from notes.md
+memix view context environment:ID summary.md --tool ./summarize --arg=--format --arg markdown
 memix view context derivation:ID             # list names
 memix view context derivation:ID summary.md  # read
 ```
@@ -171,6 +172,16 @@ Use `environment:ID` for a composition. Names use lowercase ASCII letters,
 digits, hyphens, underscores and internal dots (128 characters maximum).
 Writing the same name replaces it. Attachments belong to the exact snapshot,
 not the quest: they do not appear in the raw tree, activation or a new ID.
+
+On POSIX, `--tool EXECUTABLE` runs a **trusted program**, not a shell command.
+Memix passes each repeated `--arg` literally in order (use `--arg=-v` for a
+leading dash), then the path to a private temporary copy of the verified raw
+tree. It contains no hardlinks to stored files, activation metadata or context.
+Memix removes the copy after the tool exits. Only a zero exit replaces NAME
+with stdout; stderr stays on the terminal. Use either `--from` or `--tool`.
+This is not a sandbox: the tool inherits your permissions and environment.
+Reading or activating a snapshot never runs the tool. Windows does not support
+`--tool`.
 
 ## Build from source (optional)
 

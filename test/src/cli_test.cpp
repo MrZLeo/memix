@@ -757,6 +757,81 @@ TEST_CASE("view CLI exposes typed selection composition and independent "
   CHECK(resolved.contains("\"kind\":\"environment\""));
   const auto e = field(resolved, "id");
   CHECK(invoke({"context", e}).empty());
+#ifdef _WIN32
+  const auto unsupported = run_command(
+      root, "view", {"context", ref, "summary.md", "--tool", "unused"});
+  CHECK(unsupported.status != 0);
+  CHECK(unsupported.error.contains("unsupported on Windows"));
+#else
+  const auto script = root / "context tool.sh";
+  const auto marker = root / "tool input path";
+  write_file(script, R"(set -eu
+printf %s "$3" > "$1"
+test ! -e "$3/README.md"
+test ! -e "$3/summary.md"
+printf %s "$2"
+cat "$3/rules/AGENTS.md"
+printf changed > "$3/rules/AGENTS.md"
+echo diagnostic >&2
+)");
+  const auto generate = [&](std::string_view name) {
+    return run_command(root, "view",
+                       {
+                           "context",
+                           ref,
+                           std::string(name),
+                           "--tool",
+                           "sh",
+                           "--arg",
+                           script.string(),
+                           "--arg",
+                           marker.string(),
+                           "--arg=--literal $(echo expanded); ",
+                       });
+  };
+  CHECK(generate("../bad").status != 0);
+  CHECK(
+      run_command(root, "view",
+                  {"context", ref, "--tool", "touch", "--arg", marker.string()})
+          .status
+      != 0);
+  CHECK(run_command(root, "view",
+                    {"context", ref, "summary.md", "--tool", "touch", "--arg",
+                     marker.string(), "--from", summary.string()})
+            .status
+        != 0);
+  CHECK_FALSE(fs::exists(marker).value_or(true));
+  CHECK(run_command(root, "view", {"context", ref, "summary.md", "--arg", "x"})
+            .status
+        != 0);
+  const auto generated = generate("summary.md");
+  INFO(generated.error);
+  REQUIRE(generated.status == 0);
+  CHECK(generated.output.empty());
+  CHECK(generated.error.contains("diagnostic"));
+  CHECK_FALSE(fs::exists(read_text(marker)).value_or(true));
+  constexpr std::string_view expected =
+      "--literal $(echo expanded); independent\n";
+  CHECK(invoke({"context", ref, "summary.md"}) == expected);
+  write_file(script, R"(printf %s "$3" > "$1"
+printf partial
+exit 7
+)");
+  CHECK(generate("summary.md").status != 0);
+  CHECK_FALSE(fs::exists(read_text(marker)).value_or(true));
+  CHECK(run_command(root, "view",
+                    {"context", ref, "summary.md", "--tool",
+                     (root / "missing").string()})
+            .status
+        != 0);
+  CHECK(invoke({"context", ref, "summary.md"}) == expected);
+  write_file(script, R"(set -eu
+test ! -e "$1/README.md"
+cat "$1/left/rules/AGENTS.md" "$1/right/rules/AGENTS.md"
+)");
+  invoke({"context", e, "both", "--tool", "sh", "--arg", script.string()});
+  CHECK(invoke({"context", e, "both"}) == "independent\nindependent\n");
+#endif
   CHECK(invoke({"cat", "environment:" + e, "right/rules/AGENTS.md"})
         == "independent\n");
   CHECK(invoke({"cat", e, "left/rules/AGENTS.md"}) == "independent\n");
@@ -779,6 +854,15 @@ TEST_CASE("view CLI exposes typed selection composition and independent "
   const auto bytes = blob.object_dir / blob.content_path;
   REQUIRE(fs::permissions(bytes, fs::perms::owner_all));
   write_file(bytes, "corrupted\n");
+#ifndef _WIN32
+  REQUIRE(fs::remove(marker));
+  CHECK(run_command(root, "view",
+                    {"context", ref, "summary.md", "--tool", "touch", "--arg",
+                     marker.string()})
+            .status
+        != 0);
+  CHECK_FALSE(fs::exists(marker).value_or(true));
+#endif
   const auto failed =
       run_command(root, "view", {"cat", "derivation:" + d, "rules/AGENTS.md"});
   CHECK(failed.status != 0);
