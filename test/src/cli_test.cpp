@@ -477,6 +477,18 @@ TEST_CASE("unified CLI preserves store view and activation workflows",
     REQUIRE(result.error.empty());
     return result.output;
   };
+  for (auto args : {std::vector<std::string>{"quests"}, {"find", "CLI"}}) {
+    CHECK(view_output(args).contains("RESOLUTIONS"));
+    auto json_args = args;
+    json_args.emplace_back("--json");
+    args.emplace_back("--compact");
+    const auto compact = view_output(args);
+    CHECK(compact.starts_with("QUEST         NAME"));
+    CHECK(compact.contains("CLI selection"));
+    CHECK_FALSE(compact.contains("RESOLUTIONS"));
+    args.emplace_back("--json");
+    CHECK(view_output(args) == view_output(json_args));
+  }
   REQUIRE(view_output({"list", "--json"}).contains(first));
   REQUIRE(view_output({"show", first, "--json"}).contains(first));
   REQUIRE(view_output({"tree", first, "--json"}).contains("rules/AGENTS.md"));

@@ -84,10 +84,10 @@ struct ViewCliOptions {
   bool tree_json = false;
   bool materialization_json = false;
   bool define_json = false;
-  bool find_json = false;
   bool resolve_json = false;
   bool freshness_json = false;
   bool quests_json = false;
+  bool quests_compact = false;
   bool stats_json = false;
   bool intent_provided = false;
   bool name_provided = false;
@@ -486,13 +486,26 @@ void print_quest_table(const std::vector<memix::QuestInfo> &quests) {
 }
 
 memix::cli_detail::VoidResult
-print_quests(const std::vector<memix::QuestInfo> &quests, bool json) {
-  if (json) {
+print_quests(const std::vector<memix::QuestInfo> &quests,
+             const ViewCliOptions &options) {
+  if (options.quests_json) {
     const std::vector<QuestInfoJson> values =
         quests
         | std::views::transform(quest_info_json_for)
         | std::ranges::to<std::vector>();
     return print_json(values);
+  }
+  if (options.quests_compact) {
+    constexpr std::size_t name_width = 24;
+    constexpr std::size_t intent_width = 40;
+    std::println("{:<12}  {:<24}  {}", "QUEST", "NAME", "INTENT");
+    for (const auto &quest : quests) {
+      std::println("{:<12}  {:<24}  {}",
+                   memix::cli_detail::short_id(quest.ir_hash),
+                   truncate_table_cell(quest.name, name_width),
+                   truncate_table_cell(quest.intent, intent_width));
+    }
+    return {};
   }
   print_quest_table(quests);
   return {};
@@ -848,7 +861,7 @@ memix::cli_detail::VoidResult run_quests(const ViewCliOptions &options) {
   if (!quests) {
     return memix::cli_detail::unexpected_error(quests.error());
   }
-  return print_quests(*quests, options.quests_json);
+  return print_quests(*quests, options);
 }
 
 memix::cli_detail::VoidResult run_stats(const ViewCliOptions &options) {
@@ -956,7 +969,7 @@ memix::cli_detail::VoidResult run_find(const ViewCliOptions &options) {
   if (!quests) {
     return memix::cli_detail::unexpected_error(quests.error());
   }
-  return print_quests(*quests, options.find_json);
+  return print_quests(*quests, options);
 }
 
 memix::cli_detail::VoidResult run_resolve(const ViewCliOptions &options) {
@@ -1403,6 +1416,10 @@ void add_define_command(Argum::Parser &parser, ViewCliOptions &options) {
 }
 
 void add_quests_command(Argum::Parser &parser, ViewCliOptions &options) {
+  parser.add(
+      Argum::Option("--compact")
+          .help("Show short quest IDs, names and intents. Ignored with --json.")
+          .handler([&options] { options.quests_compact = true; }));
   parser.add(Argum::Option("--json")
                  .help("Emit quest summaries as JSON.")
                  .handler([&options] { options.quests_json = true; }));
@@ -1421,9 +1438,7 @@ void add_find_command(Argum::Parser &parser, ViewCliOptions &options) {
                  .handler([&options](std::string_view value) {
                    options.covers = fs::path(value);
                  }));
-  parser.add(Argum::Option("--json")
-                 .help("Emit matching quest summaries as JSON.")
-                 .handler([&options] { options.find_json = true; }));
+  add_quests_command(parser, options);
 }
 
 void add_quest_id_command(Argum::Parser &parser, ViewCliOptions &options,
