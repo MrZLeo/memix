@@ -24,11 +24,13 @@ set(cli_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/dispatch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/view.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/context_tool.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/tui.cpp
 )
 set(cli_headers
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/commands.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/cli_common.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/context_tool.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/tui_model.hpp
 )
 
