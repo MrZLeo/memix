@@ -247,6 +247,11 @@ struct ViewCatalogOptions {
   std::optional<std::size_t> depth;
 };
 
+struct ContextAttachment {
+  std::string_view name;
+  std::string_view contents;
+};
+
 struct ViewCatalogEntry {
   fs::path path;
   bool directory = false;
@@ -434,6 +439,13 @@ public:
 
   [[nodiscard]] ViewResult<ViewDerivation>
   resolve_derivation(std::string_view derivation_prefix) const;
+
+  [[nodiscard]] ViewVoid attach_context(const ViewReference &reference,
+                                        ContextAttachment attachment) const;
+  [[nodiscard]] ViewResult<std::vector<std::string>>
+  list_context(const ViewReference &reference) const;
+  [[nodiscard]] ViewResult<std::string>
+  read_context(const ViewReference &reference, std::string_view name) const;
 
   [[nodiscard]] ViewResult<std::vector<ViewCatalogEntry>>
   view_tree(ViewReference reference,
