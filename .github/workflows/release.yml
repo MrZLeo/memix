@@ -27,8 +27,6 @@ jobs:
           - name: Windows x86_64 Clang (MSVC ABI)
             os: windows-2025-vs2026
             asset: windows-x86_64
-            cc: C:/Program Files/LLVM/bin/clang-cl.exe
-            cxx: C:/Program Files/LLVM/bin/clang-cl.exe
             shell: pwsh
           - name: macOS arm64 Clang
             os: macos-26
@@ -82,9 +80,6 @@ jobs:
 
       - name: configure Windows with clang-cl and lld-link
         if: runner.os == 'Windows'
-        env:
-          CC: ${{ matrix.config.cc }}
-          CXX: ${{ matrix.config.cxx }}
         run: |
           & "$env:CXX" --version
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -Dmemix_STATIC_LINK=ON -Dmemix_ENABLE_LTO=ON -DCMAKE_LINKER_TYPE=LLD
