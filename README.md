@@ -154,6 +154,12 @@ The Store's read-only `latest/` projection supports discovery with ordinary
 filesystem tools. Built views pin their inputs instead of following that live
 projection.
 
+**Object formats.** Blob `metadata.json` and `memix store list --json` include a `format` media
+type such as `text/markdown` or `application/json`. This is a parser hint
+from the first ingested filename, not content validation. Unknown extensions
+use `application/octet-stream`. Reading older objects infers the hint without
+rewriting metadata. Deduplication preserves the first filename and format.
+
 **Current scope:** raw file-tree selection, composition, explicit refresh, and
 activation. Generated summaries/embeddings, semantic conflict resolution, and
 proactive invalidation are not implemented. Composition rejects path collisions
