@@ -1,5 +1,5 @@
 if(memix_ENABLE_CLANG_TIDY)
-  set(CACHE{CLANGTIDY_EXTRA_ARGS} TYPE STRING HELP "Additional clang-tidy arguments (semicolon-separated)." VALUE "")
+  set(CLANGTIDY_EXTRA_ARGS "" CACHE STRING "Additional clang-tidy arguments (semicolon-separated).")
   find_program(CLANGTIDY clang-tidy REQUIRED)
 endif()
 if(memix_ENABLE_CPPCHECK)

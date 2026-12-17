@@ -10,7 +10,7 @@ Thanks for helping improve `memix`.
 
 ## Development
 
-Builds require CMake 4.4+, Ninja, and a compiler with C++23 support. Older
+Builds require CMake 3.31+, Ninja, and a compiler with C++23 support. Older
 C++ standards and compiler extensions are not supported. The supported macOS
 minimum is **26.0** for both the CLI and Inspector; macOS builds should set
 `-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0`.

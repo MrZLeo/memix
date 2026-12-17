@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.4)
+cmake_minimum_required(VERSION 3.31...4.4)
 project(memix VERSION 0.8.0 LANGUAGES CXX)
 
 if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
@@ -207,9 +207,15 @@ endif()
 install(EXPORT memixTargets NAMESPACE memix:: DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/memix")
 
 include(CMakePackageConfigHelpers)
+# Match CMake 4.4's SemanticVersion mode on older CMake releases too.
+if(PROJECT_VERSION_MAJOR EQUAL 0)
+  set(memix_version_compatibility SameMinorVersion)
+else()
+  set(memix_version_compatibility SameMajorVersion)
+endif()
 write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/memixConfigVersion.cmake"
   VERSION "${PROJECT_VERSION}"
-  COMPATIBILITY SemanticVersion
+  COMPATIBILITY ${memix_version_compatibility}
 )
 configure_package_config_file(cmake/memixConfig.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/memixConfig.cmake"

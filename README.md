@@ -164,7 +164,7 @@ instead of silently overriding files.
 Agent-assisted installation uses prebuilt releases. For development or a manual
 source build, follow the steps below.
 
-Requires **C++23, CMake 4.4+, and Ninja**. macOS builds target **26 or newer**;
+Requires **C++23, CMake 3.31+, and Ninja**. macOS builds target **26 or newer**;
 set `-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0` when configuring on macOS. Run
 `nix develop` first for the pinned Linux/macOS toolchain. CMake embeds agent Markdown as standard C++ string data
 and tracks document edits for incremental builds; no compiler extensions or
