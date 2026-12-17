@@ -129,6 +129,7 @@ struct StoredObject {
   fs::path content_path = "object";
   fs::path object_dir;
   fs::path metadata_path;
+  std::string format = "application/octet-stream";
 };
 
 [[nodiscard]] StoreResult<std::string>

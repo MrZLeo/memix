@@ -182,6 +182,27 @@ json_from_builder(const simdjson::builder::string_builder &builder) {
   return StoreResult<std::string>{std::in_place, std::move(*json)};
 }
 
+std::string format_for(const fs::path &filename) {
+  auto extension = filename.extension().string();
+  std::ranges::transform(extension, extension.begin(), [](char value) {
+    return value >= 'A' && value <= 'Z' ? static_cast<char>(value - 'A' + 'a')
+                                        : value;
+  });
+  static const std::map<std::string, std::string> formats{
+      {".md", "text/markdown"},      {".markdown", "text/markdown"},
+      {".txt", "text/plain"},        {".csv", "text/csv"},
+      {".json", "application/json"}, {".jsonl", "application/x-ndjson"},
+      {".yaml", "application/yaml"}, {".yml", "application/yaml"},
+      {".toml", "application/toml"}, {".pdf", "application/pdf"},
+      {".html", "text/html"},        {".xml", "application/xml"},
+      {".png", "image/png"},         {".jpg", "image/jpeg"},
+      {".jpeg", "image/jpeg"},       {".webp", "image/webp"},
+      {".gif", "image/gif"},         {".svg", "image/svg+xml"},
+  };
+  const auto match = formats.find(extension);
+  return match == formats.end() ? "application/octet-stream" : match->second;
+}
+
 StoreResult<std::string> metadata_json_for(const memix::StoredObject &object) {
   simdjson::builder::string_builder builder;
   builder.start_object();
@@ -198,6 +219,8 @@ StoreResult<std::string> metadata_json_for(const memix::StoredObject &object) {
   builder.append_key_value<"size_bytes">(object.size_bytes);
   builder.append_comma();
   builder.append_key_value<"filename">(object.filename);
+  builder.append_comma();
+  builder.append_key_value<"format">(object.format);
   builder.append_comma();
   builder.append_key_value<"created_at">(object.created_at);
   builder.append_comma();
@@ -534,6 +557,11 @@ metadata_object_from_fields(const JsonObjectReader &fields,
     return std::unexpected(filename.error());
   }
   object.filename = *filename;
+  const auto format = store_json_result(fields.optional_string("format"));
+  if (!format) {
+    return std::unexpected(format.error());
+  }
+  object.format = *format ? **format : format_for(object.filename);
 
   const StoreResult<std::string> created_at =
       require_string(fields, "created_at");
@@ -943,6 +971,7 @@ publish_new_object(const fs::path &root, memix::MemoryObjectType type,
   object.hash_algorithm = std::string(kHashAlgorithm);
   object.size_bytes = source->size_bytes;
   object.filename = source_path.filename().string();
+  object.format = format_for(source_path);
   object.created_at = *created_at;
   object.content_path = fs::path(kContentPath);
   object.object_dir = object_dir;

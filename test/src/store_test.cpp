@@ -1,5 +1,7 @@
 #include "memix/store.hpp"
 
+#include "memix/fs.hpp"
+
 #include "detail/scope_exit.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -422,7 +424,58 @@ TEST_CASE("ingest stores a regular file as immutable metadata and content",
   REQUIRE(metadata.find("\"object_version\"") == std::string::npos);
   REQUIRE(metadata.find("\"type\":\"documents\"") != std::string::npos);
   REQUIRE(metadata.find("\"filename\":\"document.md\"") != std::string::npos);
+  REQUIRE(metadata.contains(R"("format":"text/markdown")"));
   REQUIRE(metadata.find(source.string()) == std::string::npos);
+}
+
+TEST_CASE("blob reload prefers persisted format and infers legacy hints",
+          "[store]") {
+  const TemporaryDirectory directory("format");
+  const memix::Store store(directory.path() / "store");
+  const auto source = directory.path() / "input.JsON";
+  write_file(source, "{}");
+  const auto result =
+      store.ingest_blob(memix::MemoryObjectType::Documents, source);
+  REQUIRE(result);
+  REQUIRE(result->object.format == "application/json");
+  const auto path = result->object.metadata_path;
+  auto metadata = read_file(path);
+  constexpr std::string_view field = R"("format":"application/json",)";
+  const auto pos = metadata.find(field);
+  REQUIRE(pos != std::string::npos);
+  REQUIRE(fs::permissions(path, fs::perms::owner_all));
+  std::string expected;
+  SECTION("a persisted hint takes precedence over the filename") {
+    metadata.replace(pos, field.size(), R"("format":"application/ld+json",)");
+    expected = "application/ld+json";
+  }
+  SECTION("legacy metadata falls back to the original filename") {
+    metadata.erase(pos, field.size());
+    expected = "application/json";
+  }
+  write_file(path, metadata);
+  REQUIRE(fs::apply_read_only_file_permissions(path));
+
+  const memix::Store reopened(store.root());
+  const auto blob = reopened.read_blob(result->object.type, result->object.id);
+  REQUIRE(blob);
+  REQUIRE(blob->format == expected);
+  const auto objects = reopened.list();
+  REQUIRE(objects);
+  REQUIRE(objects->size() == 1);
+  REQUIRE(objects->front().format == expected);
+  REQUIRE(read_file(path) == metadata);
+}
+
+TEST_CASE("extensionless blobs use the binary format fallback", "[store]") {
+  const TemporaryDirectory directory("no-extension");
+  const memix::Store store(directory.path() / "store");
+  const auto unknown = directory.path() / "no-extension";
+  write_file(unknown, "other");
+  const auto other =
+      store.ingest_blob(memix::MemoryObjectType::Documents, unknown);
+  REQUIRE(other);
+  REQUIRE(other->object.format == "application/octet-stream");
 }
 
 TEST_CASE("generic ingest stores rule blobs without a logical destination",
@@ -456,9 +509,9 @@ TEST_CASE("ingest uses SHA-256 for empty files", "[store]") {
   REQUIRE(result->object.size_bytes == 0);
 }
 
-TEST_CASE("duplicate ingest in the same type returns the existing object",
+TEST_CASE("duplicate ingest preserves the first filename and format",
           "[store]") {
-  TemporaryDirectory directory("duplicate");
+  const TemporaryDirectory directory("duplicate");
   const fs::path source = directory.path() / "chat.json";
   write_file(source, "{\"messages\":[]}");
 
@@ -467,7 +520,9 @@ TEST_CASE("duplicate ingest in the same type returns the existing object",
   REQUIRE(first.has_value());
   const std::string first_metadata =
       read_file(first->object.object_dir / "metadata.json");
-  const auto second = store.ingest_blob(memix::MemoryObjectType::Chat, source);
+  const auto renamed = directory.path() / "transcript.txt";
+  write_file(renamed, read_file(source));
+  const auto second = store.ingest_blob(memix::MemoryObjectType::Chat, renamed);
   REQUIRE(second.has_value());
   const std::string second_metadata =
       read_file(second->object.object_dir / "metadata.json");
@@ -475,6 +530,8 @@ TEST_CASE("duplicate ingest in the same type returns the existing object",
   REQUIRE(first->inserted);
   REQUIRE_FALSE(second->inserted);
   REQUIRE(first->object.id == second->object.id);
+  REQUIRE(second->object.filename == "chat.json");
+  REQUIRE(second->object.format == "application/json");
   REQUIRE(first_metadata == second_metadata);
   const auto chat_objects = store.list(memix::MemoryObjectType::Chat);
   REQUIRE(chat_objects.has_value());
