@@ -2205,9 +2205,9 @@ build_projection_for_type(const fs::path &root, memix::MemoryObjectType type,
   return files.size();
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__FreeBSD__)
 StoreVoid
-replace_projection_windows(const fs::path &staged, const fs::path &latest) {
+replace_projection_by_rename(const fs::path &staged, const fs::path &latest) {
   const auto retired = unique_temp_dir(staged.parent_path(), "latest");
   if (!retired) {
     return std::unexpected(retired.error());
@@ -2246,9 +2246,9 @@ StoreVoid publish_projection(const fs::path &staged, const fs::path &latest,
       installed = store_error(moved.error());
     }
   } else {
-#ifdef _WIN32
-    // Windows has no directory exchange: this is recoverable, not atomic.
-    installed = replace_projection_windows(staged, latest);
+#if defined(_WIN32) || defined(__FreeBSD__)
+    // Without directory exchange, replacement is recoverable, not atomic.
+    installed = replace_projection_by_rename(staged, latest);
 #else
     const auto exchanged = fs::exchange_paths(staged, latest);
     if (!exchanged) {

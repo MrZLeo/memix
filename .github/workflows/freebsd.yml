@@ -1,0 +1,22 @@
+name: FreeBSD
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: vmactions/freebsd-vm@v1.6.1
+        with:
+          release: '15.2'
+          usesh: true
+          prepare: pkg install -y llvm23 cmake-core ninja git-lite
+          run: |
+            set -eu
+            export CC=clang23 CXX=clang++23
+            cmake -G Ninja -S . -B build -Dmemix_ENABLE_UNIT_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+            cmake --build build -j2
+            ctest --test-dir build --output-on-failure

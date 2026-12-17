@@ -164,7 +164,16 @@ instead of silently overriding files.
 Agent-assisted installation uses prebuilt releases. For development or a manual
 source build, follow the steps below.
 
-Requires **C++23, CMake 4.4+, and Ninja**. macOS builds target **26 or newer**;
+On FreeBSD 15.2, run `pkg install llvm23 cmake-core ninja git-lite` and
+`export CC=clang23 CXX=clang++23` before configuring a fresh build directory.
+Clang uses the system libc++, so installing LLVM 23 alone may not provide
+the required C++23 library features on older releases.
+
+FreeBSD is source-only. Like Windows, it replaces an existing `latest/`
+projection with two renames: readers may briefly see a missing path. Use
+the store API for consistent reads.
+
+Requires **C++23, CMake 3.31+, and Ninja**. macOS builds target **26 or newer**;
 set `-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0` when configuring on macOS. Run
 `nix develop` first for the pinned Linux/macOS toolchain. CMake embeds agent Markdown as standard C++ string data
 and tracks document edits for incremental builds; no compiler extensions or

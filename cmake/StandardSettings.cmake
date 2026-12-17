@@ -13,7 +13,7 @@ option(memix_ENABLE_CCACHE "Use ccache unless a compiler launcher is explicitly 
 option(memix_ENABLE_ASAN "Enable AddressSanitizer." OFF)
 
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
-  set(CACHE{CMAKE_BUILD_TYPE} TYPE STRING HELP "Build configuration" FORCE VALUE Debug)
+  set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build configuration" FORCE)
 endif()
 
 # Initialize the runtime for all project and dependency targets before creation.
