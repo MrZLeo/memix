@@ -40,6 +40,7 @@ enum class ViewCommand : std::uint8_t {
   List,
   Tree,
   Cat,
+  Context,
   Select,
   Compose,
   Ls,
@@ -70,6 +71,8 @@ struct ViewCliOptions {
   fs::path tree_path;
   std::string cat_reference;
   fs::path cat_path;
+  std::string context_name;
+  std::optional<fs::path> context_source;
   std::string quest_kind = "selection";
   std::string object_kind = "environment";
   std::string show_reference;
@@ -717,6 +720,36 @@ memix::cli_detail::VoidResult run_cat(const ViewCliOptions &options) {
   return {};
 }
 
+memix::cli_detail::VoidResult run_context(const ViewCliOptions &options) {
+  const auto service = make_service(options);
+  if (!service)
+    return std::unexpected(service.error());
+  const auto ref = view_reference(options.cat_reference);
+  if (!ref)
+    return std::unexpected(ref.error());
+  if (options.context_source) {
+    const auto bytes = fs::read_text_file(*options.context_source);
+    if (!bytes)
+      return memix::cli_detail::unexpected_error(bytes.error());
+    const auto saved = service->attach_context(
+        *ref, {.name = options.context_name, .contents = *bytes});
+    if (!saved)
+      return memix::cli_detail::unexpected_error(saved.error());
+  } else if (options.context_name.empty()) {
+    const auto names = service->list_context(*ref);
+    if (!names)
+      return memix::cli_detail::unexpected_error(names.error());
+    for (const auto &name : *names)
+      std::println("{}", name);
+  } else {
+    const auto bytes = service->read_context(*ref, options.context_name);
+    if (!bytes)
+      return memix::cli_detail::unexpected_error(bytes.error());
+    std::print("{}", *bytes);
+  }
+  return {};
+}
+
 void print_view_environment_summary(const memix::ViewEnvironment &environment) {
   std::println("view_environment_id: {}", environment.id);
   std::println("manifest: {}", environment.manifest_path.string());
@@ -1318,6 +1351,27 @@ void add_cat_command(Argum::Parser &parser, ViewCliOptions &options) {
                  }));
 }
 
+void add_context_command(Argum::Parser &parser, ViewCliOptions &options) {
+  parser.add(Argum::Positional("view-id")
+                 .occurs(Argum::neverOrOnce)
+                 .help("List context on derivation:ID or environment:ID.")
+                 .handler([&options](std::string_view value) {
+                   options.cat_reference = value;
+                 }));
+  parser.add(Argum::Positional("name")
+                 .occurs(Argum::neverOrOnce)
+                 .help("Read a named attachment instead of listing.")
+                 .handler([&options](std::string_view value) {
+                   options.context_name = value;
+                 }));
+  parser.add(Argum::Option("--from")
+                 .argName("FILE")
+                 .help("Attach or replace NAME with the contents of FILE.")
+                 .handler([&options](std::string_view value) {
+                   options.context_source = fs::path(value);
+                 }));
+}
+
 void add_view_inputs(Argum::Parser &parser, ViewCliOptions &options) {
   parser.add(
       Argum::Option("--source")
@@ -1560,6 +1614,11 @@ void add_commands(Argum::Parser &parser, ViewCliOptions &options) {
               add_tree_command(parser, options);
               return {};
             }
+            if (value == "context") {
+              options.command = ViewCommand::Context;
+              add_context_command(parser, options);
+              return {};
+            }
             if (value == "cat") {
               options.command = ViewCommand::Cat;
               add_cat_command(parser, options);
@@ -1643,6 +1702,7 @@ void add_commands(Argum::Parser &parser, ViewCliOptions &options) {
             return memix::cli_detail::argum_validation_error(std::format(
                 "unsupported command `{}`; expected "
                 "define|find|resolve|freshness|quests|stats|list|tree|cat|"
+                "context|"
                 "select|compose|ls|show|activate|generations|rollback|"
                 "deactivate|status",
                 value));
@@ -1809,6 +1869,15 @@ void print_selected_help(ViewCommand command, std::string_view program_name) {
   case ViewCommand::Tree:
     print_tree_help(program_name);
     return;
+  case ViewCommand::Context: {
+    Argum::Parser parser;
+    ViewCliOptions options;
+    memix::cli_detail::add_common_options(parser, options.common);
+    add_context_command(parser, options);
+    std::print("{}",
+               parser.formatHelp(std::format("{} context", program_name)));
+    return;
+  }
   case ViewCommand::Cat:
     print_cat_help(program_name);
     return;
@@ -1859,6 +1928,11 @@ void print_selected_help(ViewCommand command, std::string_view program_name) {
     return;
   case ViewCommand::None:
     print_root_help(program_name);
+    std::println(
+        "\nSnapshot context:\n"
+        "  context      List, read or attach derived content\n"
+        "  Example: {} context derivation:ID summary.md --from notes.md",
+        program_name);
     return;
   }
 }
@@ -1869,6 +1943,8 @@ memix::cli_detail::VoidResult dispatch(const ViewCliOptions &options) {
     return run_list(options);
   case ViewCommand::Tree:
     return run_tree(options);
+  case ViewCommand::Context:
+    return run_context(options);
   case ViewCommand::Cat:
     return run_cat(options);
   case ViewCommand::Select:

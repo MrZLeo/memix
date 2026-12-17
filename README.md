@@ -159,6 +159,19 @@ activation. Generated summaries/embeddings, semantic conflict resolution, and
 proactive invalidation are not implemented. Composition rejects path collisions
 instead of silently overriding files.
 
+### Snapshot context
+
+```sh
+memix view context derivation:ID summary.md --from notes.md
+memix view context derivation:ID             # list names
+memix view context derivation:ID summary.md  # read
+```
+
+Use `environment:ID` for a composition. Names use lowercase ASCII letters,
+digits, hyphens, underscores and internal dots (128 characters maximum).
+Writing the same name replaces it. Attachments belong to the exact snapshot,
+not the quest: they do not appear in the raw tree, activation or a new ID.
+
 ## Build from source (optional)
 
 Agent-assisted installation uses prebuilt releases. For development or a manual

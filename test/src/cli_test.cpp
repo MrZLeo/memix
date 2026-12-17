@@ -722,8 +722,22 @@ TEST_CASE("view CLI exposes typed selection composition and independent "
             .contains("memix.view.derivation.v1"));
   CHECK(invoke({"cat", "derivation:" + d, "rules/AGENTS.md"})
         == "independent\n");
-  CHECK(invoke({"tree", "derivation:" + d, "--json"})
-            .contains("rules/AGENTS.md"));
+  const auto summary = root / "summary.md";
+  write_file(summary, "summary\n");
+  const auto ref = "derivation:" + d;
+  invoke({"context", ref, "summary.md", "--from", summary.string()});
+  CHECK(invoke({"context", ref}) == "summary.md\n");
+  CHECK(invoke({"context", ref, "summary.md"}) == "summary\n");
+  const auto tree = invoke({"tree", ref, "--json"});
+  CHECK_FALSE(tree.contains("summary.md"));
+  CHECK(tree.contains("rules/AGENTS.md"));
+  write_file(summary, "updated\n");
+  invoke({"context", ref, "summary.md", "--from", summary.string()});
+  CHECK(invoke({"context", ref, "summary.md"}) == "updated\n");
+  CHECK(run_command(root, "view",
+                    {"context", ref, "../bad", "--from", summary.string()})
+            .status
+        != 0);
   CHECK(invoke({"ls", "derivation:" + d, "rules", "--json"})
             .contains("rules/AGENTS.md"));
   const auto denied = run_command(
@@ -742,6 +756,7 @@ TEST_CASE("view CLI exposes typed selection composition and independent "
   const auto resolved = invoke({"resolve", eq, "--json"});
   CHECK(resolved.contains("\"kind\":\"environment\""));
   const auto e = field(resolved, "id");
+  CHECK(invoke({"context", e}).empty());
   CHECK(invoke({"cat", "environment:" + e, "right/rules/AGENTS.md"})
         == "independent\n");
   CHECK(invoke({"cat", e, "left/rules/AGENTS.md"}) == "independent\n");
