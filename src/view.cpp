@@ -6032,6 +6032,104 @@ ViewService::list_environments() const {
   return environments;
 }
 
+namespace {
+bool valid_context_name(std::string_view name) {
+  constexpr std::size_t max_length = 128;
+  return !name.empty()
+      && name.size() <= max_length
+      && !name.starts_with('.')
+      && !name.ends_with('.')
+      && name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_.")
+             == std::string_view::npos;
+}
+
+ViewResult<fs::path>
+context_directory(const ViewService &service, const ViewReference &reference) {
+  const auto dir = views_dir_for(service.store().root())
+                 / "context"
+                 / to_string(reference.kind);
+  if (reference.kind == ViewObjectKind::Derivation) {
+    const auto snapshot = service.resolve_derivation(reference.id);
+    if (!snapshot)
+      return std::unexpected(snapshot.error());
+    return dir / snapshot->id;
+  }
+  const auto snapshot = service.resolve_environment(reference.id);
+  if (!snapshot)
+    return std::unexpected(snapshot.error());
+  return dir / snapshot->id;
+}
+} // namespace
+
+ViewVoid ViewService::attach_context(const ViewReference &reference,
+                                     ContextAttachment attachment) const {
+  const auto &[name, contents] = attachment;
+  if (!valid_context_name(name))
+    return view_error(ErrorKind::InvalidArgument, "invalid context name");
+  const auto dir = context_directory(*this, reference);
+  if (!dir)
+    return std::unexpected(dir.error());
+  const auto created = ensure_directory(*dir);
+  if (!created)
+    return created;
+  const auto temp = unique_temp_dir(*dir, "context");
+  if (!temp)
+    return std::unexpected(temp.error());
+  scope_exit cleanup([&] { std::ignore = fs::remove(*temp); });
+  const auto written = fs::write_text_file(*temp, contents);
+  if (!written)
+    return view_error(written.error());
+  const auto published =
+      fs::replace_file(*temp, *dir / std::format("ctx-{}", name));
+  if (!published)
+    return view_error(published.error());
+  cleanup.release();
+  return {};
+}
+
+ViewResult<std::string>
+ViewService::read_context(const ViewReference &reference,
+                          std::string_view name) const {
+  if (!valid_context_name(name))
+    return view_error(ErrorKind::InvalidArgument, "invalid context name");
+  const auto dir = context_directory(*this, reference);
+  if (!dir)
+    return std::unexpected(dir.error());
+  const auto path = *dir / std::format("ctx-{}", name);
+  const auto status = fs::symlink_status(path);
+  if (!status)
+    return view_error(status.error());
+  if (status->type() != fs::file_type::regular)
+    return view_error("expected a regular context file");
+  auto bytes = fs::read_text_file(path);
+  if (!bytes)
+    return view_error(bytes.error());
+  return std::move(*bytes);
+}
+
+ViewResult<std::vector<std::string>>
+ViewService::list_context(const ViewReference &reference) const {
+  const auto dir = context_directory(*this, reference);
+  if (!dir)
+    return std::unexpected(dir.error());
+  std::vector<std::string> names;
+  std::error_code error;
+  for (fs::directory_iterator it(*dir, error);
+       !error && it != fs::directory_iterator{}; it.increment(error)) {
+    const auto filename = it->path().filename().string();
+    std::string_view name(filename);
+    if (name.starts_with("ctx-")) {
+      name.remove_prefix(std::string_view("ctx-").size());
+      if (valid_context_name(name))
+        names.emplace_back(name);
+    }
+  }
+  if (error && error != std::errc::no_such_file_or_directory)
+    return view_error(std::format("cannot list context: {}", error.message()));
+  std::ranges::sort(names);
+  return names;
+}
+
 ViewResult<std::vector<ViewCatalogEntry>>
 ViewService::view_catalog(ViewReference reference,
                           const ViewCatalogOptions &options,
