@@ -2,6 +2,7 @@
 
 #include "detail/scope_exit.hpp"
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -1288,6 +1289,42 @@ TEST_CASE("ref updates fail on expected old mismatches", "[store]") {
   REQUIRE(**latest == second->generation.id);
 }
 
+TEST_CASE("latest can advance while a short-lived reader holds the old ref",
+          "[store][publication]") {
+  const TemporaryDirectory directory("ref-reader");
+  const memix::Store store(directory.path() / "store");
+  const auto source = directory.path() / "input.md";
+  const auto ingest = [&] {
+    return store.ingest_file({
+        .type = memix::MemoryObjectType::Rules,
+        .source_path = source,
+        .context_path = "input.md",
+        .message = {},
+    });
+  };
+  write_file(source, "first");
+  const auto first = ingest();
+  REQUIRE(first);
+  write_file(source, "second");
+  const auto second = ingest();
+  REQUIRE(second);
+
+  // MSVC's ifstream opens without FILE_SHARE_DELETE. POSIX can replace
+  // the path immediately; Windows must wait for the reader to close.
+  std::ifstream reader(store.root() / "refs" / "rules" / "latest");
+  REQUIRE(reader.is_open());
+  const std::jthread release([&reader] {
+    constexpr auto hold_time = std::chrono::milliseconds(100);
+    std::this_thread::sleep_for(hold_time);
+    reader.close();
+  });
+  REQUIRE(store.update_ref("rules/latest", second->generation.id,
+                           first->generation.id));
+  const auto latest = store.read_ref("rules/latest");
+  REQUIRE(latest);
+  REQUIRE(*latest == first->generation.id);
+}
+
 TEST_CASE("failed latest update rolls back numbered generation ref",
           "[store]") {
   TemporaryDirectory directory("rule-generation-ref-rollback");
@@ -1843,7 +1880,9 @@ TEST_CASE("different types serialize complete projection publications",
     for (std::size_t index = 0; index < types.size(); ++index) {
       REQUIRE(results[index].has_value());
       const auto &result = *results[index];
-      REQUIRE(result);
+      CAPTURE(iteration, index);
+      if (!result)
+        FAIL(result.error().message);
       INFO(result->projection_warning.value_or(""));
       REQUIRE_FALSE(result->projection_warning);
       for (int file = 0; file <= iteration; ++file) {
