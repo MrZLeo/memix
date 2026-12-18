@@ -1843,7 +1843,9 @@ StoreVoid update_ref_unlocked(const fs::path &root, std::string_view ref_name,
     return store_error(written.error());
   }
 
-  const memix::FsVoid renamed = fs::rename(temp_ref, *ref_path);
+  // A projection refresh for another type can still be reading this ref.
+  // On Windows, replace_file retries transient sharing violations.
+  const memix::FsVoid renamed = fs::replace_file(temp_ref, *ref_path);
   if (!renamed) {
     return store_error(renamed.error());
   }
